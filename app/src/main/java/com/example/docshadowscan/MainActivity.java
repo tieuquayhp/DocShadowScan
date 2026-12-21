@@ -29,7 +29,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 
-import com.github.garg_lucifer.androiddocumentfilter.DocumentFilter; // Nếu IDE báo sai package: Alt+Enter trên "DocumentFilter" để import đúng
+import com.namangarg.androiddocumentscannerandfilter.DocumentFilter;
 
 import java.io.File;
 import java.io.InputStream;
