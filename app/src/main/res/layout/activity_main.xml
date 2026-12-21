@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/preview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter"
+            android:contentDescription="@string/app_name" />
+
+        <TextView
+            android:id="@+id/hint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="@string/hint_empty" />
+
+        <ProgressBar
+            android:id="@+id/progress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button android:id="@+id/btnOriginal" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/f_original" />
+            <Button android:id="@+id/btnShadow" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/f_shadow" />
+            <Button android:id="@+id/btnBw" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/f_bw" />
+            <Button android:id="@+id/btnGray" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/f_gray" />
+            <Button android:id="@+id/btnLight" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/f_light" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button android:id="@+id/btnCamera" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="@string/btn_camera" />
+        <Button android:id="@+id/btnPick" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="@string/btn_pick" />
+        <Button android:id="@+id/btnSave" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="@string/btn_save" />
+    </LinearLayout>
+</LinearLayout>
