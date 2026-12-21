@@ -13,7 +13,7 @@
     <string name="f_bw">Đen trắng</string>
     <string name="f_gray">Xám</string>
     <string name="f_light">Làm sáng</string>
-    <string name="hint_empty">Chụp hoặc chọn ảnh tài liệu để bắt đầu</string>
+    <string name="hint_empty">Tự nhận diện cạnh giấy, quét nhiều trang và lưu thành PDF</string>
 
     <string name="dlg_name_pdf">Đặt tên file PDF</string>
     <string name="dlg_name_img">Đặt tên file ảnh</string>
@@ -41,8 +41,11 @@
     <string name="msg_delete_fail">Không xóa được tệp</string>
     <string name="msg_exported">Đã xuất tệp</string>
     <string name="msg_export_fail">Xuất tệp thất bại</string>
+    <string name="btn_scan">Quét tài liệu</string>
+    <string name="msg_scan_unavailable">Máy quét của Google không khả dụng, chuyển sang chụp ảnh thường</string>
+    <string name="msg_saved_pdf">Đã lưu PDF (%1$d trang): %2$s</string>
     <string name="empty_title">Quét tài liệu</string>
-    <string name="btn_pick_long">Chọn từ thư viện ảnh</string>
+    <string name="btn_pick_long">Chọn ảnh để chỉnh bộ lọc</string>
     <string name="btn_share">Chia sẻ</string>
     <string name="name_hint">Tên file</string>
     <string name="docs_empty_hint">Tài liệu bạn lưu từ màn hình quét sẽ xuất hiện ở đây</string>

@@ -19,6 +19,7 @@ import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
@@ -27,6 +28,10 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanner;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult;
 import com.namangarg.androiddocumentscannerandfilter.DocumentFilter;
 
 import java.io.File;
@@ -44,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
     // ====== CẤU HÌNH ======
     private static final int MAX_SIDE = 2048;          // Cạnh dài tối đa khi nạp ảnh (tránh tràn bộ nhớ)
     private static final String NAME_PREFIX = "scan_"; // Tiền tố tên mặc định khi lưu
+    private static final int SCAN_PAGE_LIMIT = 30;     // Số trang tối đa mỗi lần quét
     // ======================
 
     private ImageView preview;
@@ -70,6 +76,21 @@ public class MainActivity extends AppCompatActivity {
                 if (ok && cameraUri != null) loadImage(cameraUri);
             });
 
+    // Kết quả từ máy quét tài liệu của Google (ML Kit)
+    private final ActivityResultLauncher<IntentSenderRequest> scanLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), r -> {
+                if (r.getResultCode() != RESULT_OK || r.getData() == null) return;
+                GmsDocumentScanningResult res = GmsDocumentScanningResult.fromActivityResultIntent(r.getData());
+                if (res == null || res.getPdf() == null) {
+                    Toast.makeText(this, R.string.msg_save_fail, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                final Uri pdfUri = res.getPdf().getUri();
+                final int pages = res.getPdf().getPageCount();
+                // Hỏi tên rồi lưu PDF nhiều trang vào kho tài liệu
+                askName(R.string.dlg_name_pdf, defaultName(), base -> importScannedPdf(pdfUri, pages, base));
+            });
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -84,14 +105,14 @@ public class MainActivity extends AppCompatActivity {
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setOnMenuItemClickListener(item -> {
             int id = item.getItemId();
-            if (id == R.id.action_camera) openCamera();
+            if (id == R.id.action_camera) startScan();
             else if (id == R.id.action_pick) openPicker();
             else if (id == R.id.action_docs) openDocuments();
             else return false;
             return true;
         });
 
-        findViewById(R.id.btnCameraBig).setOnClickListener(v -> openCamera());
+        findViewById(R.id.btnCameraBig).setOnClickListener(v -> startScan());
         findViewById(R.id.btnPickBig).setOnClickListener(v -> openPicker());
         findViewById(R.id.btnSave).setOnClickListener(v -> saveCurrent(false));
         findViewById(R.id.btnSavePdf).setOnClickListener(v -> saveCurrent(true));
@@ -149,6 +170,67 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // ---------- Nhập ảnh ----------
+
+    // Mở máy quét của Google: tự nhận diện cạnh giấy, quét nhiều trang, cắt/xoay/lọc, xuất PDF
+    private void startScan() {
+        GmsDocumentScannerOptions options = new GmsDocumentScannerOptions.Builder()
+                .setGalleryImportAllowed(true)
+                .setPageLimit(SCAN_PAGE_LIMIT)
+                .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
+                .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                .build();
+        GmsDocumentScanner scanner = GmsDocumentScanning.getClient(options);
+        scanner.getStartScanIntent(this)
+                .addOnSuccessListener(sender ->
+                        scanLauncher.launch(new IntentSenderRequest.Builder(sender).build()))
+                .addOnFailureListener(e -> {
+                    // Thiếu Google Play services hoặc máy yếu: dùng camera thường
+                    Toast.makeText(this, R.string.msg_scan_unavailable, Toast.LENGTH_LONG).show();
+                    openCamera();
+                });
+    }
+
+    private void importScannedPdf(Uri pdfUri, int pages, String base) {
+        setBusy(true);
+        executor.execute(() -> {
+            File saved = null;
+            try {
+                saved = FileStore.importPdf(this, pdfUri, base);
+            } catch (Exception ignored) {
+            }
+            final File result = saved;
+            runOnUiThread(() -> {
+                setBusy(false);
+                if (result == null) {
+                    Toast.makeText(this, R.string.msg_save_fail, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Snackbar.make(findViewById(R.id.root),
+                                getString(R.string.msg_saved_pdf, pages, result.getName()), Snackbar.LENGTH_LONG)
+                        .setAction(R.string.btn_docs, v -> openDocuments())
+                        .show();
+            });
+        });
+    }
+
+    private interface NameCallback {
+        void onName(String base);
+    }
+
+    // Hộp thoại đặt tên file; tên được làm sạch trước khi trả về
+    private void askName(int titleRes, String fallback, NameCallback cb) {
+        View content = getLayoutInflater().inflate(R.layout.dialog_name, null);
+        final EditText input = content.findViewById(R.id.nameInput);
+        input.setText(fallback);
+        input.selectAll();
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(titleRes)
+                .setView(content)
+                .setNegativeButton(R.string.dlg_cancel, null)
+                .setPositiveButton(R.string.dlg_save, (d, w) ->
+                        cb.onName(FileStore.sanitize(String.valueOf(input.getText()), fallback)))
+                .show();
+    }
 
     private void openPicker() {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*");
@@ -384,20 +466,8 @@ public class MainActivity extends AppCompatActivity {
         final Bitmap bmp = current;
         final String fallback = defaultName();
 
-        View content = getLayoutInflater().inflate(R.layout.dialog_name, null);
-        final EditText input = content.findViewById(R.id.nameInput);
-        input.setText(fallback);
-        input.selectAll();
-
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(asPdf ? R.string.dlg_name_pdf : R.string.dlg_name_img)
-                .setView(content)
-                .setNegativeButton(R.string.dlg_cancel, null)
-                .setPositiveButton(R.string.dlg_save, (d, w) -> {
-                    String base = FileStore.sanitize(String.valueOf(input.getText()), fallback);
-                    doSave(bmp, base, asPdf);
-                })
-                .show();
+        askName(asPdf ? R.string.dlg_name_pdf : R.string.dlg_name_img, fallback,
+                base -> doSave(bmp, base, asPdf));
     }
 
     private void doSave(Bitmap bmp, String base, boolean asPdf) {

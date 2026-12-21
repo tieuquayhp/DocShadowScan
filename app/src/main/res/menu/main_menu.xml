@@ -4,7 +4,7 @@
     <item
         android:id="@+id/action_camera"
         android:icon="@drawable/ic_camera"
-        android:title="@string/btn_camera"
+        android:title="@string/btn_scan"
         app:showAsAction="always" />
     <item
         android:id="@+id/action_pick"

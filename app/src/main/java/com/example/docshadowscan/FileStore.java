@@ -117,6 +117,19 @@ final class FileStore {
         return f;
     }
 
+    /** Sao chép một PDF (Uri do máy quét trả về) vào kho tài liệu với tên đã chọn. */
+    static File importPdf(Context c, Uri src, String base) throws Exception {
+        File f = uniqueFile(dir(c), base, ".pdf");
+        try (InputStream in = c.getContentResolver().openInputStream(src);
+             OutputStream out = new FileOutputStream(f)) {
+            if (in == null) throw new IllegalStateException("no stream");
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        }
+        return f;
+    }
+
     /** Đổi tên; trả về file mới, hoặc null nếu tên đã tồn tại / đổi thất bại. */
     static File rename(File f, String newBase) {
         File target = new File(f.getParentFile(), newBase + extOf(f));
