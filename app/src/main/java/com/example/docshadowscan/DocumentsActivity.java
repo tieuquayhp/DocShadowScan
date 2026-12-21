@@ -1,18 +1,17 @@
 package com.example.docshadowscan;
 
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.format.Formatter;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
-import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.ListView;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -20,6 +19,9 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
+
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -31,7 +33,7 @@ import java.util.Locale;
 public class DocumentsActivity extends AppCompatActivity {
 
     private ListView list;
-    private TextView empty;
+    private View empty;
     private DocAdapter adapter;
     private File exporting; // File đang chờ người dùng chọn nơi lưu
 
@@ -56,15 +58,15 @@ public class DocumentsActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_documents);
-        setTitle(R.string.docs_title);
-        if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+
+        MaterialToolbar toolbar = findViewById(R.id.docToolbar);
+        toolbar.setNavigationOnClickListener(v -> finish());
 
         list = findViewById(R.id.docList);
         empty = findViewById(R.id.docEmpty);
         adapter = new DocAdapter();
         list.setAdapter(adapter);
-        list.setEmptyView(empty);
-        list.setOnItemClickListener((p, v, pos, id) -> showActions(adapter.getItem(pos)));
+        list.setOnItemClickListener((p, v, pos, id) -> open(adapter.getItem(pos)));
     }
 
     @Override
@@ -73,19 +75,13 @@ public class DocumentsActivity extends AppCompatActivity {
         refresh();
     }
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == android.R.id.home) {
-            finish();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
-
     private void refresh() {
         adapter.clear();
         adapter.addAll(FileStore.list(this));
         adapter.notifyDataSetChanged();
+        boolean has = !adapter.isEmpty();
+        list.setVisibility(has ? View.VISIBLE : View.GONE);
+        empty.setVisibility(has ? View.GONE : View.VISIBLE);
     }
 
     private Uri uriOf(File f) {
@@ -94,25 +90,24 @@ public class DocumentsActivity extends AppCompatActivity {
 
     // ---------- Menu thao tác ----------
 
-    private void showActions(File f) {
-        String[] items = {
-                getString(R.string.act_open),
-                getString(R.string.act_share),
-                getString(R.string.act_rename),
-                getString(R.string.act_export),
-                getString(R.string.act_delete)};
-        new AlertDialog.Builder(this)
-                .setTitle(f.getName())
-                .setItems(items, (d, which) -> {
-                    switch (which) {
-                        case 0: open(f); break;
-                        case 1: share(f); break;
-                        case 2: rename(f); break;
-                        case 3: export(f); break;
-                        case 4: confirmDelete(f); break;
-                    }
-                })
-                .show();
+    private void showMenu(View anchor, File f) {
+        PopupMenu menu = new PopupMenu(this, anchor);
+        menu.getMenu().add(0, 0, 0, R.string.act_open);
+        menu.getMenu().add(0, 1, 1, R.string.act_share);
+        menu.getMenu().add(0, 2, 2, R.string.act_rename);
+        menu.getMenu().add(0, 3, 3, R.string.act_export);
+        menu.getMenu().add(0, 4, 4, R.string.act_delete);
+        menu.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case 0: open(f); break;
+                case 1: share(f); break;
+                case 2: rename(f); break;
+                case 3: export(f); break;
+                case 4: confirmDelete(f); break;
+            }
+            return true;
+        });
+        menu.show();
     }
 
     private void open(File f) {
@@ -135,21 +130,17 @@ public class DocumentsActivity extends AppCompatActivity {
     }
 
     private void rename(File f) {
-        final EditText input = new EditText(this);
-        input.setSingleLine(true);
+        View content = getLayoutInflater().inflate(R.layout.dialog_name, null);
+        final EditText input = content.findViewById(R.id.nameInput);
         input.setText(FileStore.baseOf(f));
         input.selectAll();
-        FrameLayout box = new FrameLayout(this);
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
-        box.setPadding(pad, pad / 2, pad, 0);
-        box.addView(input);
 
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.act_rename)
-                .setView(box)
+                .setView(content)
                 .setNegativeButton(R.string.dlg_cancel, null)
                 .setPositiveButton(R.string.dlg_ok, (d, w) -> {
-                    String base = FileStore.sanitize(input.getText().toString(), FileStore.baseOf(f));
+                    String base = FileStore.sanitize(String.valueOf(input.getText()), FileStore.baseOf(f));
                     // Đổi tên file trong kho; báo lỗi nếu tên đã tồn tại
                     File renamed = FileStore.rename(f, base);
                     if (renamed == null) {
@@ -171,7 +162,7 @@ public class DocumentsActivity extends AppCompatActivity {
     }
 
     private void confirmDelete(File f) {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.act_delete)
                 .setMessage(getString(R.string.msg_confirm_delete, f.getName()))
                 .setNegativeButton(R.string.dlg_cancel, null)
@@ -187,20 +178,26 @@ public class DocumentsActivity extends AppCompatActivity {
 
     private class DocAdapter extends ArrayAdapter<File> {
         DocAdapter() {
-            super(DocumentsActivity.this, android.R.layout.simple_list_item_2, new ArrayList<>());
+            super(DocumentsActivity.this, R.layout.item_doc, new ArrayList<>());
         }
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             View v = convertView != null ? convertView
-                    : getLayoutInflater().inflate(android.R.layout.simple_list_item_2, parent, false);
+                    : getLayoutInflater().inflate(R.layout.item_doc, parent, false);
             File f = getItem(position);
-            TextView t1 = v.findViewById(android.R.id.text1);
-            TextView t2 = v.findViewById(android.R.id.text2);
-            t1.setText(f.getName());
-            String type = FileStore.isPdf(f) ? "PDF" : "JPG";
-            t2.setText(type + " · " + dateFmt.format(new Date(f.lastModified()))
-                    + " · " + Formatter.formatShortFileSize(getContext(), f.length()));
+            boolean pdf = FileStore.isPdf(f);
+
+            ImageView icon = v.findViewById(R.id.docIcon);
+            icon.setImageResource(pdf ? R.drawable.ic_file_pdf_row : R.drawable.ic_file_img_row);
+            icon.setBackgroundResource(pdf ? R.drawable.bg_icon_pdf : R.drawable.bg_icon_img);
+
+            ((TextView) v.findViewById(R.id.docName)).setText(f.getName());
+            ((TextView) v.findViewById(R.id.docMeta)).setText(
+                    (pdf ? "PDF" : "JPG") + " · " + dateFmt.format(new Date(f.lastModified()))
+                            + " · " + Formatter.formatShortFileSize(getContext(), f.length()));
+
+            v.findViewById(R.id.docMore).setOnClickListener(b -> showMenu(b, f));
             return v;
         }
     }

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_camera"
+        android:icon="@drawable/ic_camera"
+        android:title="@string/btn_camera"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_pick"
+        android:icon="@drawable/ic_image"
+        android:title="@string/btn_pick"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_docs"
+        android:icon="@drawable/ic_folder"
+        android:title="@string/btn_docs"
+        app:showAsAction="always" />
+</menu>

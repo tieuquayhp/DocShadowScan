@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="white">#FFFFFF</color>
+    <color name="navy">#0B3D91</color>
+    <color name="navy_dark">#082B66</color>
+    <color name="navy_light">#DCE6F9</color>
+    <color name="orange">#FF9800</color>
+    <color name="bg">#F4F6FA</color>
+    <color name="outline">#D5DBE8</color>
+    <color name="text_primary">#1B2433</color>
+    <color name="text_secondary">#5B6577</color>
+    <color name="pdf_red">#D32F2F</color>
+    <color name="pdf_red_light">#FDE7E7</color>
+    <color name="img_blue">#1565C0</color>
+    <color name="img_blue_light">#E3EEFB</color>
+</resources>

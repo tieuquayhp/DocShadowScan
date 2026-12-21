@@ -22,7 +22,7 @@
     <string name="dlg_cancel">Hủy</string>
 
     <string name="docs_title">Tài liệu đã lưu</string>
-    <string name="docs_empty">Chưa có tài liệu nào được lưu</string>
+    <string name="docs_empty">Chưa có tài liệu nào</string>
     <string name="act_open">Mở</string>
     <string name="act_share">Chia sẻ</string>
     <string name="act_rename">Đổi tên</string>
@@ -41,4 +41,10 @@
     <string name="msg_delete_fail">Không xóa được tệp</string>
     <string name="msg_exported">Đã xuất tệp</string>
     <string name="msg_export_fail">Xuất tệp thất bại</string>
+    <string name="empty_title">Quét tài liệu</string>
+    <string name="btn_pick_long">Chọn từ thư viện ảnh</string>
+    <string name="btn_share">Chia sẻ</string>
+    <string name="name_hint">Tên file</string>
+    <string name="docs_empty_hint">Tài liệu bạn lưu từ màn hình quét sẽ xuất hiện ở đây</string>
+    <string name="act_more">Thêm thao tác</string>
 </resources>

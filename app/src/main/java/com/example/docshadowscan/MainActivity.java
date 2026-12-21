@@ -1,6 +1,5 @@
 package com.example.docshadowscan;
 
-import android.app.AlertDialog;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -15,10 +14,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -26,6 +23,10 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.Snackbar;
 import com.namangarg.androiddocumentscannerandfilter.DocumentFilter;
 
 import java.io.File;
@@ -46,7 +47,9 @@ public class MainActivity extends AppCompatActivity {
     // ======================
 
     private ImageView preview;
-    private TextView hint;
+    private View previewCard;
+    private View emptyState;
+    private ChipGroup chipGroup;
     private ProgressBar progress;
 
     private Bitmap original;   // Ảnh gốc sau khi nạp
@@ -73,22 +76,70 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         preview = findViewById(R.id.preview);
-        hint = findViewById(R.id.hint);
+        previewCard = findViewById(R.id.previewCard);
+        emptyState = findViewById(R.id.emptyState);
         progress = findViewById(R.id.progress);
+        chipGroup = findViewById(R.id.chipGroup);
 
-        findViewById(R.id.btnCamera).setOnClickListener(v -> openCamera());
-        findViewById(R.id.btnPick).setOnClickListener(v -> openPicker());
-        findViewById(R.id.btnDocs).setOnClickListener(v ->
-                startActivity(new Intent(this, DocumentsActivity.class)));
+        MaterialToolbar toolbar = findViewById(R.id.toolbar);
+        toolbar.setOnMenuItemClickListener(item -> {
+            int id = item.getItemId();
+            if (id == R.id.action_camera) openCamera();
+            else if (id == R.id.action_pick) openPicker();
+            else if (id == R.id.action_docs) openDocuments();
+            else return false;
+            return true;
+        });
+
+        findViewById(R.id.btnCameraBig).setOnClickListener(v -> openCamera());
+        findViewById(R.id.btnPickBig).setOnClickListener(v -> openPicker());
         findViewById(R.id.btnSave).setOnClickListener(v -> saveCurrent(false));
         findViewById(R.id.btnSavePdf).setOnClickListener(v -> saveCurrent(true));
         findViewById(R.id.btnSharePdf).setOnClickListener(v -> sharePdf());
 
-        findViewById(R.id.btnOriginal).setOnClickListener(v -> show(original));
-        findViewById(R.id.btnShadow).setOnClickListener(v -> applyShadowRemoval());
-        findViewById(R.id.btnBw).setOnClickListener(v -> applyLocal(Filter.BW));
-        findViewById(R.id.btnGray).setOnClickListener(v -> applyLocal(Filter.GRAY));
-        findViewById(R.id.btnLight).setOnClickListener(v -> applyLocal(Filter.LIGHT));
+        // Chip bộ lọc: luôn áp dụng lên ảnh gốc
+        findViewById(R.id.chipOriginal).setOnClickListener(v -> {
+            if (needImage()) show(original);
+        });
+        findViewById(R.id.chipShadow).setOnClickListener(v -> {
+            if (needImage()) applyShadowRemoval();
+        });
+        findViewById(R.id.chipBw).setOnClickListener(v -> {
+            if (needImage()) applyLocal(Filter.BW);
+        });
+        findViewById(R.id.chipGray).setOnClickListener(v -> {
+            if (needImage()) applyLocal(Filter.GRAY);
+        });
+        findViewById(R.id.chipLight).setOnClickListener(v -> {
+            if (needImage()) applyLocal(Filter.LIGHT);
+        });
+
+        updateUi();
+    }
+
+    private void openDocuments() {
+        startActivity(new Intent(this, DocumentsActivity.class));
+    }
+
+    // Chưa có ảnh thì báo và đưa chip về "Gốc"
+    private boolean needImage() {
+        if (original != null) return true;
+        toastNoImage();
+        chipGroup.check(R.id.chipOriginal);
+        return false;
+    }
+
+    // Bật/tắt màn hình trống, khung ảnh, nút lưu và chip theo việc đã có ảnh hay chưa
+    private void updateUi() {
+        boolean has = current != null;
+        previewCard.setVisibility(has ? View.VISIBLE : View.INVISIBLE);
+        emptyState.setVisibility(has ? View.GONE : View.VISIBLE);
+        for (int id : new int[]{R.id.btnSavePdf, R.id.btnSharePdf, R.id.btnSave}) {
+            findViewById(id).setEnabled(has);
+        }
+        for (int i = 0; i < chipGroup.getChildCount(); i++) {
+            chipGroup.getChildAt(i).setEnabled(has);
+        }
     }
 
     @Override
@@ -132,6 +183,7 @@ public class MainActivity extends AppCompatActivity {
                     Toast.makeText(this, R.string.msg_load_fail, Toast.LENGTH_SHORT).show();
                 } else {
                     original = result;
+                    chipGroup.check(R.id.chipOriginal);
                     show(original);
                 }
             });
@@ -306,7 +358,7 @@ public class MainActivity extends AppCompatActivity {
         }
         current = bmp;
         preview.setImageBitmap(bmp);
-        hint.setVisibility(View.GONE);
+        updateUi();
     }
 
     private void setBusy(boolean busy) {
@@ -332,21 +384,17 @@ public class MainActivity extends AppCompatActivity {
         final Bitmap bmp = current;
         final String fallback = defaultName();
 
-        final EditText input = new EditText(this);
-        input.setSingleLine(true);
+        View content = getLayoutInflater().inflate(R.layout.dialog_name, null);
+        final EditText input = content.findViewById(R.id.nameInput);
         input.setText(fallback);
         input.selectAll();
-        FrameLayout box = new FrameLayout(this);
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
-        box.setPadding(pad, pad / 2, pad, 0);
-        box.addView(input);
 
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(asPdf ? R.string.dlg_name_pdf : R.string.dlg_name_img)
-                .setView(box)
+                .setView(content)
                 .setNegativeButton(R.string.dlg_cancel, null)
                 .setPositiveButton(R.string.dlg_save, (d, w) -> {
-                    String base = FileStore.sanitize(input.getText().toString(), fallback);
+                    String base = FileStore.sanitize(String.valueOf(input.getText()), fallback);
                     doSave(bmp, base, asPdf);
                 })
                 .show();
@@ -364,8 +412,11 @@ public class MainActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 setBusy(false);
                 if (result != null) {
-                    Toast.makeText(this, getString(R.string.msg_saved, result.getName()),
-                            Toast.LENGTH_LONG).show();
+                    // Thông báo đã lưu kèm lối tắt sang danh sách tài liệu
+                    Snackbar.make(findViewById(R.id.root),
+                                    getString(R.string.msg_saved, result.getName()), Snackbar.LENGTH_LONG)
+                            .setAction(R.string.btn_docs, v -> openDocuments())
+                            .show();
                 } else {
                     Toast.makeText(this, R.string.msg_save_fail, Toast.LENGTH_SHORT).show();
                 }
