@@ -9,6 +9,11 @@
     <string name="f_bw">Đen trắng</string>
     <string name="f_gray">Xám</string>
     <string name="f_light">Làm sáng</string>
+    <string name="btn_save_pdf">Lưu PDF</string>
+    <string name="btn_share_pdf">Chia sẻ PDF</string>
+    <string name="share_title">Chia sẻ PDF</string>
+    <string name="msg_pdf_saved">Đã lưu PDF vào thư mục Download/DocShadowScan</string>
+    <string name="msg_pdf_fail">Tạo hoặc lưu PDF thất bại</string>
     <string name="hint_empty">Chụp hoặc chọn ảnh tài liệu để bắt đầu</string>
     <string name="msg_load_fail">Không mở được ảnh</string>
     <string name="msg_filter_fail">Không áp dụng được bộ lọc</string>
