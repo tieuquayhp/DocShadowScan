@@ -1,10 +1,8 @@
 package com.example.docshadowscan;
 
-import android.Manifest;
+import android.app.AlertDialog;
 import android.content.ContentResolver;
-import android.content.ContentValues;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -12,15 +10,12 @@ import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Matrix;
 import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.pdf.PdfDocument;
 import android.media.ExifInterface;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
-import android.provider.MediaStore;
 import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -47,11 +42,7 @@ public class MainActivity extends AppCompatActivity {
 
     // ====== CẤU HÌNH ======
     private static final int MAX_SIDE = 2048;          // Cạnh dài tối đa khi nạp ảnh (tránh tràn bộ nhớ)
-    private static final int JPEG_QUALITY = 95;        // Chất lượng JPEG khi lưu
-    private static final String SAVE_FOLDER = "DocShadowScan"; // Thư mục con trong Pictures/ và Download/
-    private static final int PDF_PAGE_W = 595;         // Khổ A4 theo điểm (1/72 inch)
-    private static final int PDF_PAGE_H = 842;
-    private static final int PDF_MARGIN = 24;          // Lề trang PDF
+    private static final String NAME_PREFIX = "scan_"; // Tiền tố tên mặc định khi lưu
     // ======================
 
     private ImageView preview;
@@ -61,7 +52,6 @@ public class MainActivity extends AppCompatActivity {
     private Bitmap original;   // Ảnh gốc sau khi nạp
     private Bitmap current;    // Ảnh đang hiển thị (đã qua bộ lọc)
     private Uri cameraUri;
-    private Runnable pendingAfterPermission; // Việc chờ chạy sau khi được cấp quyền ghi (Android 9 trở xuống)
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
@@ -77,13 +67,6 @@ public class MainActivity extends AppCompatActivity {
                 if (ok && cameraUri != null) loadImage(cameraUri);
             });
 
-    private final ActivityResultLauncher<String> storagePermLauncher =
-            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
-                if (granted && pendingAfterPermission != null) pendingAfterPermission.run();
-                else Toast.makeText(this, R.string.msg_save_fail, Toast.LENGTH_SHORT).show();
-                pendingAfterPermission = null;
-            });
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -95,8 +78,10 @@ public class MainActivity extends AppCompatActivity {
 
         findViewById(R.id.btnCamera).setOnClickListener(v -> openCamera());
         findViewById(R.id.btnPick).setOnClickListener(v -> openPicker());
-        findViewById(R.id.btnSave).setOnClickListener(v -> saveCurrent());
-        findViewById(R.id.btnSavePdf).setOnClickListener(v -> savePdf());
+        findViewById(R.id.btnDocs).setOnClickListener(v ->
+                startActivity(new Intent(this, DocumentsActivity.class)));
+        findViewById(R.id.btnSave).setOnClickListener(v -> saveCurrent(false));
+        findViewById(R.id.btnSavePdf).setOnClickListener(v -> saveCurrent(true));
         findViewById(R.id.btnSharePdf).setOnClickListener(v -> sharePdf());
 
         findViewById(R.id.btnOriginal).setOnClickListener(v -> show(original));
@@ -312,7 +297,7 @@ public class MainActivity extends AppCompatActivity {
         return out;
     }
 
-    // ---------- Hiển thị / lưu ----------
+    // ---------- Hiển thị ----------
 
     private void show(Bitmap bmp) {
         if (bmp == null) {
@@ -332,112 +317,63 @@ public class MainActivity extends AppCompatActivity {
         Toast.makeText(this, R.string.msg_no_image, Toast.LENGTH_SHORT).show();
     }
 
-    private void saveCurrent() {
+    // ---------- Lưu vào kho tài liệu ----------
+
+    private String defaultName() {
+        return NAME_PREFIX + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+    }
+
+    /** Hỏi tên file rồi lưu ảnh đang hiển thị vào kho tài liệu (PDF hoặc JPG). */
+    private void saveCurrent(boolean asPdf) {
         if (current == null) {
             toastNoImage();
             return;
         }
-        // Android 9 trở xuống cần quyền ghi bộ nhớ
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P
-                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED) {
-            final Bitmap bmp = current;
-            pendingAfterPermission = () -> doSave(bmp);
-            storagePermLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE);
-            return;
-        }
-        doSave(current);
+        final Bitmap bmp = current;
+        final String fallback = defaultName();
+
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText(fallback);
+        input.selectAll();
+        FrameLayout box = new FrameLayout(this);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(input);
+
+        new AlertDialog.Builder(this)
+                .setTitle(asPdf ? R.string.dlg_name_pdf : R.string.dlg_name_img)
+                .setView(box)
+                .setNegativeButton(R.string.dlg_cancel, null)
+                .setPositiveButton(R.string.dlg_save, (d, w) -> {
+                    String base = FileStore.sanitize(input.getText().toString(), fallback);
+                    doSave(bmp, base, asPdf);
+                })
+                .show();
     }
 
-    // ---------- PDF ----------
-
-    // Ghi ảnh hiện tại thành PDF 1 trang A4 (ảnh co vừa trang, giữ tỉ lệ, căn giữa)
-    private void writePdf(Bitmap bmp, OutputStream os) throws Exception {
-        PdfDocument doc = new PdfDocument();
-        try {
-            PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(PDF_PAGE_W, PDF_PAGE_H, 1).create();
-            PdfDocument.Page page = doc.startPage(info);
-            Canvas canvas = page.getCanvas();
-            canvas.drawColor(0xFFFFFFFF);
-
-            float availW = PDF_PAGE_W - 2f * PDF_MARGIN;
-            float availH = PDF_PAGE_H - 2f * PDF_MARGIN;
-            float scale = Math.min(availW / bmp.getWidth(), availH / bmp.getHeight());
-            float w = bmp.getWidth() * scale, h = bmp.getHeight() * scale;
-            float left = (PDF_PAGE_W - w) / 2f, top = (PDF_PAGE_H - h) / 2f;
-            canvas.drawBitmap(bmp, null, new RectF(left, top, left + w, top + h),
-                    new Paint(Paint.FILTER_BITMAP_FLAG));
-
-            doc.finishPage(page);
-            doc.writeTo(os);
-        } finally {
-            doc.close();
-        }
-    }
-
-    private String newPdfName() {
-        return "scan_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".pdf";
-    }
-
-    private void savePdf() {
-        if (current == null) {
-            toastNoImage();
-            return;
-        }
-        // Android 9 trở xuống cần quyền ghi bộ nhớ để ghi vào thư mục Download
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P
-                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED) {
-            final Bitmap bmp = current;
-            pendingAfterPermission = () -> doSavePdf(bmp);
-            storagePermLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE);
-            return;
-        }
-        doSavePdf(current);
-    }
-
-    @SuppressWarnings("deprecation")
-    private void doSavePdf(Bitmap bmp) {
+    private void doSave(Bitmap bmp, String base, boolean asPdf) {
         setBusy(true);
         executor.execute(() -> {
-            boolean ok = false;
+            File saved = null;
             try {
-                String name = newPdfName();
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    // Ghi PDF vào Download/DocShadowScan qua MediaStore
-                    ContentValues v = new ContentValues();
-                    v.put(MediaStore.Downloads.DISPLAY_NAME, name);
-                    v.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
-                    v.put(MediaStore.Downloads.RELATIVE_PATH,
-                            Environment.DIRECTORY_DOWNLOADS + "/" + SAVE_FOLDER);
-                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                    if (uri != null) {
-                        try (OutputStream os = getContentResolver().openOutputStream(uri)) {
-                            writePdf(bmp, os);
-                            ok = true;
-                        }
-                    }
-                } else {
-                    // Android 9 trở xuống: ghi thẳng file vào thư mục Download
-                    File dir = new File(Environment.getExternalStoragePublicDirectory(
-                            Environment.DIRECTORY_DOWNLOADS), SAVE_FOLDER);
-                    if (dir.exists() || dir.mkdirs()) {
-                        try (OutputStream os = new FileOutputStream(new File(dir, name))) {
-                            writePdf(bmp, os);
-                            ok = true;
-                        }
-                    }
-                }
+                saved = asPdf ? FileStore.savePdf(this, bmp, base) : FileStore.saveJpeg(this, bmp, base);
             } catch (Exception ignored) {
             }
-            final boolean saved = ok;
+            final File result = saved;
             runOnUiThread(() -> {
                 setBusy(false);
-                Toast.makeText(this, saved ? R.string.msg_pdf_saved : R.string.msg_pdf_fail,
-                        Toast.LENGTH_SHORT).show();
+                if (result != null) {
+                    Toast.makeText(this, getString(R.string.msg_saved, result.getName()),
+                            Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(this, R.string.msg_save_fail, Toast.LENGTH_SHORT).show();
+                }
             });
         });
     }
+
+    // ---------- Chia sẻ PDF (không lưu vào kho) ----------
 
     private void sharePdf() {
         if (current == null) {
@@ -445,6 +381,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         final Bitmap bmp = current;
+        final String name = defaultName() + ".pdf";
         setBusy(true);
         executor.execute(() -> {
             Uri uri = null;
@@ -452,9 +389,9 @@ public class MainActivity extends AppCompatActivity {
                 // Ghi PDF tạm vào cache rồi chia sẻ qua FileProvider
                 File dir = new File(getCacheDir(), "pdf");
                 if (dir.exists() || dir.mkdirs()) {
-                    File f = new File(dir, newPdfName());
+                    File f = new File(dir, name);
                     try (OutputStream os = new FileOutputStream(f)) {
-                        writePdf(bmp, os);
+                        FileStore.writePdf(bmp, os);
                     }
                     uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", f);
                 }
@@ -472,37 +409,6 @@ public class MainActivity extends AppCompatActivity {
                 send.putExtra(Intent.EXTRA_STREAM, shareUri);
                 send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 startActivity(Intent.createChooser(send, getString(R.string.share_title)));
-            });
-        });
-    }
-
-    private void doSave(Bitmap bmp) {
-        setBusy(true);
-        executor.execute(() -> {
-            boolean ok = false;
-            try {
-                String name = "scan_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".jpg";
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
-                v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    v.put(MediaStore.Images.Media.RELATIVE_PATH,
-                            Environment.DIRECTORY_PICTURES + "/" + SAVE_FOLDER);
-                }
-                // Ghi ảnh vào thư viện ảnh qua MediaStore
-                Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
-                if (uri != null) {
-                    try (OutputStream os = getContentResolver().openOutputStream(uri)) {
-                        ok = bmp.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, os);
-                    }
-                }
-            } catch (Exception ignored) {
-            }
-            final boolean saved = ok;
-            runOnUiThread(() -> {
-                setBusy(false);
-                Toast.makeText(this, saved ? R.string.msg_saved : R.string.msg_save_fail,
-                        Toast.LENGTH_SHORT).show();
             });
         });
     }

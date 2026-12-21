@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Tờ giấy -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,30 L62,30 L72,40 L72,78 L38,78 Z" />
+    <!-- Góc gập -->
+    <path
+        android:fillColor="#C9D6EE"
+        android:pathData="M62,30 L62,40 L72,40 Z" />
+    <!-- Dòng chữ -->
+    <path
+        android:fillColor="#0B3D91"
+        android:pathData="M43,45 H67 V47.5 H43 Z M43,51 H67 V53.5 H43 Z M43,62 H67 V64.5 H43 Z M43,68 H58 V70.5 H43 Z" />
+    <!-- Khung scan 4 góc -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF9800"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M28,40 V26 H42 M80,40 V26 H66 M28,68 V82 H42 M80,68 V82 H66" />
+    <!-- Tia quét -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF9800"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M31,57 H77" />
+</vector>

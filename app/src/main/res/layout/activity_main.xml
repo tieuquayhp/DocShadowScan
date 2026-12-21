@@ -62,13 +62,13 @@
 
         <Button android:id="@+id/btnCamera" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1"
-            android:text="@string/btn_camera" />
+            android:textSize="13sp" android:text="@string/btn_camera" />
         <Button android:id="@+id/btnPick" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1"
-            android:text="@string/btn_pick" />
-        <Button android:id="@+id/btnSave" android:layout_width="0dp"
+            android:textSize="13sp" android:text="@string/btn_pick" />
+        <Button android:id="@+id/btnDocs" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1"
-            android:text="@string/btn_save" />
+            android:textSize="13sp" android:text="@string/btn_docs" />
     </LinearLayout>
 
     <LinearLayout
@@ -76,11 +76,14 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal">
 
+        <Button android:id="@+id/btnSave" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:textSize="13sp" android:text="@string/btn_save" />
         <Button android:id="@+id/btnSavePdf" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1"
-            android:text="@string/btn_save_pdf" />
+            android:textSize="13sp" android:text="@string/btn_save_pdf" />
         <Button android:id="@+id/btnSharePdf" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1"
-            android:text="@string/btn_share_pdf" />
+            android:textSize="13sp" android:text="@string/btn_share_pdf" />
     </LinearLayout>
 </LinearLayout>

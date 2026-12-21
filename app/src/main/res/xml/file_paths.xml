@@ -2,4 +2,6 @@
 <paths>
     <cache-path name="images" path="images/" />
     <cache-path name="pdf" path="pdf/" />
+    <external-files-path name="docs_ext" path="documents/" />
+    <files-path name="docs_int" path="documents/" />
 </paths>
