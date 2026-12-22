@@ -13,6 +13,7 @@
         android:layout_height="?attr/actionBarSize"
         android:background="@color/navy"
         android:elevation="4dp"
+        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
         app:navigationIcon="@drawable/ic_arrow_back"
         app:title="@string/docs_title"
         app:titleTextColor="@color/white" />
@@ -45,6 +46,7 @@
                 android:src="@drawable/ic_scan_empty" />
 
             <TextView
+                android:id="@+id/docEmptyTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -64,5 +66,13 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="14sp" />
         </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/docProgress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:indeterminateTint="@color/navy"
+            android:visibility="gone" />
     </FrameLayout>
 </LinearLayout>

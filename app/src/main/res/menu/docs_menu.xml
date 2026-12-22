@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/m_search"
+        android:icon="@drawable/ic_search"
+        android:title="@string/act_search"
+        app:actionViewClass="androidx.appcompat.widget.SearchView"
+        app:showAsAction="ifRoom|collapseActionView" />
+    <item
+        android:id="@+id/m_sort"
+        android:icon="@drawable/ic_sort"
+        android:title="@string/act_sort"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/m_newfolder"
+        android:icon="@drawable/ic_new_folder"
+        android:title="@string/act_new_folder"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/m_share"
+        android:icon="@drawable/ic_share"
+        android:title="@string/act_share"
+        android:visible="false"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/m_merge"
+        android:icon="@drawable/ic_merge"
+        android:title="@string/act_merge"
+        android:visible="false"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/m_move"
+        android:icon="@drawable/ic_move"
+        android:title="@string/act_move"
+        android:visible="false"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/m_delete"
+        android:icon="@drawable/ic_delete"
+        android:title="@string/act_delete"
+        android:visible="false"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/m_selectall"
+        android:icon="@drawable/ic_select_all"
+        android:title="@string/act_select_all"
+        android:visible="false"
+        app:showAsAction="never" />
+</menu>

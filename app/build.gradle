@@ -2,6 +2,13 @@ plugins {
     id 'com.android.application'
 }
 
+// Đọc thông tin khóa ký từ keystore.properties ở thư mục gốc
+def keystoreProps = new Properties()
+def keystoreFile = rootProject.file('keystore.properties')
+if (keystoreFile.exists()) {
+    keystoreFile.withInputStream { keystoreProps.load(it) }
+}
+
 android {
     namespace 'com.example.docshadowscan'
     compileSdk 34
@@ -10,13 +17,31 @@ android {
         applicationId "com.example.docshadowscan"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        // Số bản build tăng dần theo lần chạy GitHub Actions để cài đè bản cũ
+        def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionCode run
+        versionName "1.0.${run}"
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreFile.exists()) {
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            // Ký bản debug bằng cùng khóa để chữ ký luôn cố định giữa các lần build
+            signingConfig signingConfigs.release
         }
     }
     compileOptions {
@@ -29,5 +54,6 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.material:material:1.11.0'
     implementation 'com.google.android.gms:play-services-mlkit-document-scanner:16.0.0'
+    implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
     implementation 'com.github.garg-lucifer:AndroidDocumentFilter:0.7.0'
 }

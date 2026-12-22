@@ -3,12 +3,25 @@ package com.example.docshadowscan;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
+import android.os.ParcelFileDescriptor;
+import android.graphics.pdf.PdfRenderer;
 
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
+import com.tom_roush.pdfbox.io.MemoryUsageSetting;
+import com.tom_roush.pdfbox.multipdf.PDFMergerUtility;
+import com.tom_roush.pdfbox.pdmodel.PDDocument;
+import com.tom_roush.pdfbox.pdmodel.PDPage;
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream;
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle;
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject;
+
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -128,6 +141,141 @@ final class FileStore {
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
         }
         return f;
+    }
+
+    // ---------- Thư mục ----------
+
+    /** Các thư mục con (một cấp) trong kho, xếp theo tên. */
+    static List<File> folders(File root) {
+        List<File> out = new ArrayList<>();
+        File[] fs = root.listFiles();
+        if (fs != null) {
+            for (File f : fs) if (f.isDirectory()) out.add(f);
+        }
+        Collections.sort(out, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+        return out;
+    }
+
+    /** Các tệp PDF/JPG trong thư mục; recursive = true thì lấy cả thư mục con. */
+    static List<File> files(File dir, boolean recursive) {
+        List<File> out = new ArrayList<>();
+        File[] fs = dir.listFiles();
+        if (fs == null) return out;
+        for (File f : fs) {
+            if (f.isDirectory()) {
+                if (recursive) out.addAll(files(f, true));
+            } else {
+                String n = f.getName().toLowerCase(Locale.ROOT);
+                if (n.endsWith(".pdf") || n.endsWith(".jpg")) out.add(f);
+            }
+        }
+        return out;
+    }
+
+    static int countFiles(File dir) {
+        return files(dir, false).size();
+    }
+
+    /** Tạo thư mục mới; trả về null nếu tên đã tồn tại hoặc tạo thất bại. */
+    static File createFolder(File root, String name) {
+        File d = new File(root, name);
+        if (d.exists()) return null;
+        return d.mkdirs() ? d : null;
+    }
+
+    /** Chuyển tệp sang thư mục khác (tự đổi tên nếu trùng). */
+    static File move(File f, File destDir) {
+        if (f.getParentFile() != null && f.getParentFile().equals(destDir)) return f;
+        File target = uniqueFile(destDir, baseOf(f), extOf(f));
+        return f.renameTo(target) ? target : null;
+    }
+
+    static boolean deleteRecursive(File f) {
+        if (f.isDirectory()) {
+            File[] kids = f.listFiles();
+            if (kids != null) for (File k : kids) deleteRecursive(k);
+        }
+        return f.delete();
+    }
+
+    // ---------- Gộp và giảm dung lượng PDF ----------
+
+    /** Gộp nhiều PDF/ảnh theo thứ tự thành một PDF; các trang PDF được giữ nguyên chất lượng. */
+    static File mergeToPdf(Context c, List<File> sources, File destDir, String base) throws Exception {
+        PDFBoxResourceLoader.init(c.getApplicationContext());
+        List<File> temps = new ArrayList<>();
+        try {
+            PDFMergerUtility m = new PDFMergerUtility();
+            for (File s : sources) {
+                if (isPdf(s)) {
+                    m.addSource(s);
+                } else {
+                    // Ảnh JPG: chuyển thành PDF 1 trang tạm rồi gộp
+                    Bitmap bmp = BitmapFactory.decodeFile(s.getAbsolutePath());
+                    if (bmp == null) throw new IllegalStateException("decode " + s.getName());
+                    File tmp = File.createTempFile("img", ".pdf", c.getCacheDir());
+                    temps.add(tmp);
+                    try (OutputStream os = new FileOutputStream(tmp)) {
+                        writePdf(bmp, os);
+                    }
+                    bmp.recycle();
+                    m.addSource(tmp);
+                }
+            }
+            File out = uniqueFile(destDir, base, ".pdf");
+            m.setDestinationFileName(out.getAbsolutePath());
+            m.mergeDocuments(MemoryUsageSetting.setupMainMemoryOnly());
+            return out;
+        } finally {
+            for (File t : temps) t.delete();
+        }
+    }
+
+    /**
+     * Giảm dung lượng: chụp lại từng trang thành ảnh JPEG rồi dựng PDF mới.
+     * level 0 = nhỏ nhất, 1 = cân bằng, 2 = chất lượng cao. Văn bản trong PDF sẽ thành ảnh.
+     */
+    static File compressPdf(Context c, File src, File destDir, String base, int level) throws Exception {
+        PDFBoxResourceLoader.init(c.getApplicationContext());
+        final float[] scales = {1.6f, 2.0f, 2.8f}; // Hệ số phóng so với kích thước trang (72 điểm/inch)
+        final int[] qualities = {55, 70, 82};      // Chất lượng JPEG
+        float scale = scales[level];
+        int quality = qualities[level];
+
+        File out = uniqueFile(destDir, base, ".pdf");
+        try (ParcelFileDescriptor pfd = ParcelFileDescriptor.open(src, ParcelFileDescriptor.MODE_READ_ONLY);
+             PdfRenderer renderer = new PdfRenderer(pfd);
+             PDDocument doc = new PDDocument()) {
+            for (int i = 0; i < renderer.getPageCount(); i++) {
+                byte[] jpeg;
+                PDRectangle rect;
+                PdfRenderer.Page p = renderer.openPage(i);
+                try {
+                    rect = new PDRectangle(p.getWidth(), p.getHeight());
+                    Bitmap bmp = Bitmap.createBitmap(Math.round(p.getWidth() * scale),
+                            Math.round(p.getHeight() * scale), Bitmap.Config.ARGB_8888);
+                    bmp.eraseColor(0xFFFFFFFF);
+                    p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    bmp.compress(Bitmap.CompressFormat.JPEG, quality, bos);
+                    bmp.recycle();
+                    jpeg = bos.toByteArray();
+                } finally {
+                    p.close();
+                }
+                PDImageXObject img = PDImageXObject.createFromByteArray(doc, jpeg, "p" + i);
+                PDPage page = new PDPage(rect);
+                doc.addPage(page);
+                try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                    cs.drawImage(img, 0, 0, rect.getWidth(), rect.getHeight());
+                }
+            }
+            doc.save(out);
+        } catch (Exception e) {
+            out.delete();
+            throw e;
+        }
+        return out;
     }
 
     /** Đổi tên; trả về file mới, hoặc null nếu tên đã tồn tại / đổi thất bại. */
