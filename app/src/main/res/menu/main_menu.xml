@@ -16,4 +16,8 @@
         android:icon="@drawable/ic_folder"
         android:title="@string/btn_docs"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_update"
+        android:title="@string/act_update"
+        app:showAsAction="never" />
 </menu>

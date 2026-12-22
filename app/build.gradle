@@ -2,12 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
-// Đọc thông tin khóa ký từ keystore.properties ở thư mục gốc
-def keystoreProps = new Properties()
-def keystoreFile = rootProject.file('keystore.properties')
-if (keystoreFile.exists()) {
-    keystoreFile.withInputStream { keystoreProps.load(it) }
-}
+// Khóa ký lấy từ biến môi trường (GitHub Secrets), không lưu trong repo
+def ksFile = System.getenv('KEYSTORE_FILE')
+def ksPass = System.getenv('KEYSTORE_PASSWORD')
+def hasKeystore = ksFile && ksPass && new File(ksFile).exists()
 
 android {
     namespace 'com.example.docshadowscan'
@@ -25,11 +23,11 @@ android {
 
     signingConfigs {
         release {
-            if (keystoreFile.exists()) {
-                storeFile file(keystoreProps['storeFile'])
-                storePassword keystoreProps['storePassword']
-                keyAlias keystoreProps['keyAlias']
-                keyPassword keystoreProps['keyPassword']
+            if (hasKeystore) {
+                storeFile file(ksFile)
+                storePassword ksPass
+                keyAlias 'bdccscan'
+                keyPassword ksPass
             }
         }
     }
@@ -37,11 +35,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.release
-        }
-        debug {
-            // Ký bản debug bằng cùng khóa để chữ ký luôn cố định giữa các lần build
-            signingConfig signingConfigs.release
+            if (hasKeystore) signingConfig signingConfigs.release
         }
     }
     compileOptions {

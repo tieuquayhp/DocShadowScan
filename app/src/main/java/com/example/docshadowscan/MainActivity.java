@@ -108,9 +108,13 @@ public class MainActivity extends AppCompatActivity {
             if (id == R.id.action_camera) startScan();
             else if (id == R.id.action_pick) openPicker();
             else if (id == R.id.action_docs) openDocuments();
+            else if (id == R.id.action_update) UpdateManager.check(this, true);
             else return false;
             return true;
         });
+
+        // Tự kiểm tra bản mới khi mở app (tối đa 12 giờ/lần)
+        UpdateManager.check(this, false);
 
         findViewById(R.id.btnCameraBig).setOnClickListener(v -> startScan());
         findViewById(R.id.btnPickBig).setOnClickListener(v -> openPicker());
